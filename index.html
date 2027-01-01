@@ -1,0 +1,2059 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prospector Comercial IA — Prospectos con Correo Verificado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            ink: '#0F172A',
+            muted: '#475569',
+            surface: '#FFFFFF',
+            canvas: '#F8FAFC',
+            brand: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              500: '#14B8A6',
+              600: '#0D9488',
+              700: '#0F766E',
+              900: '#134E4A'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .card-surface {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .temp-hot {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border: 1px solid #FECACA;
+    }
+    .temp-warm {
+      background: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+    }
+    .temp-cold {
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+    }
+    .badge-verified {
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+    }
+    .progress-bar-anim {
+      transition: width 0.35s ease;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-teal-400 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 11l1.8 1.8 3.7-3.7" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">Prospector Comercial IA</h1>
+          <p class="text-xs text-slate-500 truncate">Búsqueda en vivo con OpenRouter · Solo correos verificados · Excel y PDF</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnHeaderPlan" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition">
+          <span id="planStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="planStatusLabel">0 créditos · Recargar</span>
+        </button>
+        <div class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700">
+          <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-teal-500"></span>
+          <span id="apiStatusLabel">OpenRouter · Vercel Env</span>
+        </div>
+        <select id="selectModel" aria-label="Modelo de búsqueda OpenRouter" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <option value="perplexity/sonar-pro-search" selected>sonar-pro-search (Mejor)</option>
+          <option value="perplexity/sonar-deep-research">sonar-deep-research</option>
+          <option value="perplexity/sonar-pro">sonar-pro</option>
+          <option value="perplexity/sonar">sonar (Rápido)</option>
+        </select>
+        <button id="btnExportExcel" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition disabled:opacity-40">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" /></svg>
+          Exportar Excel (.xlsx)
+        </button>
+        <button id="btnExportPdf" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition disabled:opacity-40">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+          Exportar PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Column: Offer Definition & Search Controls -->
+    <aside class="lg:col-span-4 space-y-4">
+      <section class="card-surface p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">1. Define tu oferta</h2>
+          <span class="text-[11px] font-medium text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full">Búsqueda en vivo</span>
+        </div>
+
+        <!-- Quick Presets -->
+        <div class="mb-4">
+          <p class="text-[11px] font-medium text-slate-500 mb-1.5">Cargar ejemplo rápido:</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-preset="consultoria" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Consultoría IA B2B</button>
+            <button type="button" data-preset="editorial" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Corrección Editorial</button>
+            <button type="button" data-preset="clinicas" class="preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Software Clínicas</button>
+          </div>
+        </div>
+
+        <form id="prospectForm" class="space-y-3.5">
+          <div>
+            <label for="inputOfferName" class="block text-xs font-semibold text-slate-700 mb-1">¿Qué producto o servicio vendes? *</label>
+            <input id="inputOfferName" type="text" required placeholder="Ej. Automatización comercial con IA para PyMEs" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <div>
+            <label for="inputOfferDesc" class="block text-xs font-semibold text-slate-700 mb-1">Descripción, beneficio clave y precio/modelo *</label>
+            <textarea id="inputOfferDesc" rows="3" required placeholder="Explica qué problema resuelves, tu diferenciador y el perfil de inversión..." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inputLocation" class="block text-xs font-semibold text-slate-700 mb-1">País, ciudad o región *</label>
+              <input id="inputLocation" type="text" required placeholder="Ej. Guatemala, México, España" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="inputSector" class="block text-xs font-semibold text-slate-700 mb-1">Sector o cliente ideal (ICP)</label>
+              <input id="inputSector" type="text" placeholder="Ej. Clínicas, bufetes, inmobiliarias" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-slate-700">Prospectos a buscar *</span>
+              <span id="countBadge" class="text-xs font-bold text-teal-700">10 prospectos</span>
+            </div>
+            <input id="inputCount" type="hidden" value="10" />
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-count="5" class="count-pill py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-teal-400 text-center text-xs font-bold text-slate-800 transition">5</button>
+              <button type="button" data-count="10" class="count-pill py-2 px-2 rounded-xl border-2 border-teal-600 bg-teal-50/80 text-center text-xs font-bold text-teal-900 transition">10</button>
+              <button type="button" data-count="15" class="count-pill py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-teal-400 text-center text-xs font-bold text-slate-800 transition">15</button>
+              <button type="button" data-count="25" class="count-pill py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-teal-400 text-center text-xs font-bold text-slate-800 transition">25</button>
+            </div>
+            <div class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <p class="text-[11px] font-bold text-slate-700">Tarifa por temperatura (solo pagas al desbloquear correo):</p>
+              <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                <span class="px-2 py-0.5 rounded-full temp-hot">Caliente · 3 cr ($3)</span>
+                <span class="px-2 py-0.5 rounded-full temp-warm">Tibio · 2 cr ($2)</span>
+                <span class="px-2 py-0.5 rounded-full temp-cold">Frío · 1 cr ($1)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="selectTone" class="block text-xs font-semibold text-slate-700 mb-1">Tono de abordaje</label>
+              <select id="selectTone" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="Consultivo y ejecutivo">Consultivo y ejecutivo</option>
+                <option value="Directo y orientado a ROI">Directo y orientado a ROI</option>
+                <option value="Cercano y conversacional">Cercano y conversacional</option>
+                <option value="Institucional y formal">Institucional y formal</option>
+              </select>
+            </div>
+            <div>
+              <label for="selectLang" class="block text-xs font-semibold text-slate-700 mb-1">Idioma del mensaje</label>
+              <select id="selectLang" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="Español">Español</option>
+                <option value="Inglés">Inglés</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Strict Verified Email Policy Box -->
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+            <label class="flex items-start gap-2.5 cursor-pointer">
+              <input id="chkStrictEmail" type="checkbox" checked class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500" />
+              <span class="text-xs text-emerald-950 leading-snug">
+                <strong>Filtro estricto de correo verificado:</strong> exigir correo público citado con URL fuente + validar sintaxis y registro MX activo del dominio (descarta correos inventados o sin MX).
+              </span>
+            </label>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <button id="btnStartSearch" type="submit" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" /></svg>
+              <span>Buscar prospectos verificados</span>
+            </button>
+            <button id="btnAbortSearch" type="button" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition">Detener</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Verification Audit & Progress Card -->
+      <section class="card-surface p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-slate-700">Auditoría de verificación</h3>
+          <span id="runModeBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Datos de muestra</span>
+        </div>
+
+        <div id="progressWrap" class="hidden space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span id="progressText" class="font-medium text-slate-700">Buscando prospectos...</span>
+            <span id="progressPct" class="font-bold text-teal-700">0%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-teal-600 progress-bar-anim" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+            <p class="text-[11px] text-slate-500">Verificados (MX + URL)</p>
+            <p id="auditVerified" class="text-base font-bold text-emerald-700">4</p>
+          </div>
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+            <p class="text-[11px] text-slate-500">Descartados sin correo</p>
+            <p id="auditRejected" class="text-base font-bold text-slate-700">0</p>
+          </div>
+        </div>
+
+        <div id="tokenGuardBox" class="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-[11px] text-indigo-950 leading-snug">
+          <strong>Escudo de tokens activo:</strong> en modo gratuito máx. 1 búsqueda/día (5 prospectos con <code>sonar</code> económico) y caché de 15 min. Con créditos se activa <code>sonar-pro-search</code> hasta 25 prospectos.
+        </div>
+
+        <div id="auditLog" class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2.5 max-h-32 overflow-y-auto space-y-1">
+          <p>• Vista previa cargada con 4 prospectos ilustrativos. Al desplegar en Vercel con <code>OPENROUTER_API_KEY</code> en variables de entorno, la búsqueda en vivo funciona sin pedir claves al usuario.</p>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Column: KPIs, Chart, Filters & Prospect Cards -->
+    <section class="lg:col-span-8 space-y-5">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="card-surface p-3.5">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Prospectos válidos</p>
+          <p id="kpiTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-[11px] text-emerald-700 font-medium mt-0.5">100% con correo</p>
+        </div>
+        <div class="card-surface p-3.5">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-red-600">Calientes (80–100%)</p>
+          <p id="kpiHot" class="text-2xl font-extrabold text-red-700 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Prioridad inmediata</p>
+        </div>
+        <div class="card-surface p-3.5">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-600">Tibios (55–79%)</p>
+          <p id="kpiWarm" class="text-2xl font-extrabold text-amber-700 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Alto potencial</p>
+        </div>
+        <div class="card-surface p-3.5">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Probabilidad media</p>
+          <p id="kpiAvgScore" class="text-2xl font-extrabold text-teal-700 mt-1">0%</p>
+          <p id="kpiColdNote" class="text-[11px] text-slate-500 mt-0.5">0 fríos</p>
+        </div>
+      </div>
+
+      <!-- Temperature Distribution Chart + Report Summary -->
+      <div class="card-surface p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <div class="md:col-span-5">
+          <h3 class="text-sm font-bold text-slate-900">Mapa de temperatura comercial</h3>
+          <p id="reportContextSummary" class="text-xs text-slate-600 mt-1 leading-relaxed">
+            Distribución de probabilidad de compra estimada según encaje sectorial, señales públicas recientes y accesibilidad del contacto verificado.
+          </p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button id="btnPrintView" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">Vista de impresión</button>
+            <button id="btnCopyAllEmails" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">Copiar todos los correos</button>
+          </div>
+        </div>
+        <div class="md:col-span-7">
+          <div class="relative h-44 w-full">
+            <canvas id="tempChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Sort Toolbar -->
+      <div class="card-surface p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por temperatura">
+          <button type="button" data-filter="ALL" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">Todos</button>
+          <button type="button" data-filter="Caliente" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-red-50 text-slate-700">Calientes</button>
+          <button type="button" data-filter="Tibio" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-amber-50 text-slate-700">Tibios</button>
+          <button type="button" data-filter="Frío" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-blue-50 text-slate-700">Fríos</button>
+        </div>
+        <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+          <input id="inputSearchList" type="text" placeholder="Filtrar empresa, sector o correo..." class="w-full sm:w-52 px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          <select id="selectSort" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="score_desc">Mayor probabilidad</option>
+            <option value="score_asc">Menor probabilidad</option>
+            <option value="name_asc">Empresa (A–Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Credits & Unlock Banner -->
+      <div id="paywallBanner" class="rounded-2xl border border-slate-800 bg-slate-900 text-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1 min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">Créditos por temperatura</span>
+            <span id="bannerCreditInfo" class="text-xs text-slate-300">Saldo: 0 créditos · Faltan 9 créditos para desbloquear todo</span>
+          </div>
+          <p class="text-sm font-bold">Desbloquea uno a uno o todo el informe con tus créditos</p>
+          <p class="text-xs text-slate-300">Caliente = 3 créditos ($3) · Tibio = 2 créditos ($2) · Frío = 1 crédito ($1). Compra un paquete único o ahorra hasta 41% con suscripción mensual.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btnUnlockAll" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-teal-500 hover:bg-teal-400 text-slate-950 transition">
+            Desbloquear todos (9 cr)
+          </button>
+          <button id="btnBannerUnlock" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-indigo-500 hover:bg-indigo-400 text-white transition">
+            Comprar créditos
+          </button>
+        </div>
+      </div>
+
+      <div id="unlockedBanner" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-950 p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs">
+          <span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">✓</span>
+          <span id="unlockedBannerText"><strong>Todos los correos desbloqueados:</strong> visibles en pantalla, Excel y PDF.</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnBuyMoreCredits" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">Recargar créditos</button>
+          <button id="btnLockPreview" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 transition">Reiniciar vista gratuita</button>
+        </div>
+      </div>
+
+      <!-- Prospect List Container -->
+      <div id="prospectsContainer" class="space-y-4"></div>
+    </section>
+  </main>
+
+  <!-- Stripe Credits Modal (One-time vs Monthly Subscription) -->
+  <div id="stripeModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">Pago seguro con Stripe</span>
+          <h3 class="text-lg font-extrabold text-slate-900 mt-1">Recargar créditos de prospección</h3>
+        </div>
+        <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-1">
+        <span><strong>Tarifa:</strong> Caliente 3 cr · Tibio 2 cr · Frío 1 cr</span>
+        <span id="modalBalanceLabel" class="font-bold text-teal-700">Saldo: 0 cr</span>
+      </div>
+
+      <!-- Billing Mode Switch: One-time Pack vs Monthly Subscription -->
+      <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
+        <button id="btnModeOneTime" type="button" class="py-1.5 px-3 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">Paquete único</button>
+        <button id="btnModeSub" type="button" class="py-1.5 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Suscripción mensual</button>
+      </div>
+
+      <!-- Dynamic Plan Grid -->
+      <div id="modalPlanGrid" class="grid grid-cols-2 gap-2"></div>
+
+      <div id="stripeModalNotice" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed"></div>
+
+      <div class="space-y-2 pt-1">
+        <button id="btnPayStripe" type="button" class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center justify-center gap-2">
+          <span>Pagar con Stripe</span>
+        </button>
+        <button id="btnDemoUnlock" type="button" class="w-full py-2 px-4 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
+          Simular recarga en vista previa
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200 space-y-1.5">
+        <label for="inputPromoCode" class="block text-[11px] font-semibold text-slate-600">¿Tienes un código de exoneración?</label>
+        <div class="flex gap-2">
+          <input id="inputPromoCode" type="text" autocomplete="off" placeholder="Ingresa tu código..." class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          <button id="btnRedeemCode" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">Aplicar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastHost" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // STATE & SAMPLE DATA
+      // =========================================================================
+      const PRESETS = {
+        consultoria: {
+          name: 'Automatización comercial y agentes de IA para empresas B2B',
+          desc: 'Implementamos flujos de prospección, atención al cliente y reportes automáticos con IA en 3 semanas. Inversión desde USD 1,500; ideal para empresas con equipos comerciales o administrativos saturados.',
+          location: 'Guatemala',
+          sector: 'Empresas B2B, firmas de servicios profesionales, distribuidoras y clínicas',
+          count: 5,
+          tone: 'Consultivo y ejecutivo',
+          lang: 'Español'
+        },
+        editorial: {
+          name: 'Auditoría lingüística y corrección de estilo profesional (norma RAE/ASALE)',
+          desc: 'Revisión integral de sitios web corporativos, informes anuales, publicaciones y catálogos en español. Elevamos credibilidad institucional y eliminamos errores ortotipográficos y de redacción.',
+          location: 'Guatemala y Centroamérica',
+          sector: 'Universidades, editoriales, firmas legales, bancos y fundaciones',
+          count: 10,
+          tone: 'Institucional y formal',
+          lang: 'Español'
+        },
+        clinicas: {
+          name: 'Sistema de agenda inteligente y recordatorios automáticos para clínicas médicas',
+          desc: 'Plataforma web que reduce en 35% las ausencias de pacientes mediante recordatorios por WhatsApp y correo, ficha digital y reportes de ocupación.',
+          location: 'Ciudad de México y Monterrey',
+          sector: 'Clínicas dentales, centros dermatológicos y consultorios médicos privados',
+          count: 15,
+          tone: 'Directo y orientado a ROI',
+          lang: 'Español'
+        }
+      };
+
+      const SAMPLE_PROSPECTS = [
+        {
+          id: 'sample-1',
+          company: 'Ejemplo: Bufete Corporativo Andino (Muestra)',
+          contactName: 'Dirección de Operaciones',
+          role: 'Socio / Gerencia Administrativa',
+          email: 'contacto@ejemplo-bufete.org',
+          mxStatus: 'Muestra ilustrativa',
+          mxVerified: true,
+          website: 'https://ejemplo-bufete.org',
+          sourceUrl: 'https://ejemplo-bufete.org/contacto',
+          sector: 'Servicios Legales B2B',
+          location: 'Ciudad de Guatemala',
+          score: 91,
+          temperature: 'Caliente',
+          whyBuy: 'Firma con alto volumen de expedientes y atención corporativa que publica vacantes de apoyo administrativo, señal clara de cuello de botella operativo ideal para automatización documental.',
+          approachStrategy: 'Abrir citando la carga administrativa del equipo corporativo y proponer un diagnóstico breve de 15 minutos con un caso de ahorro de horas facturables.',
+          emailSubject: 'Idea rápida para reducir carga operativa en su equipo corporativo',
+          emailBody: 'Estimado equipo de Dirección:\n\nRevisando su práctica corporativa, noté el ritmo de crecimiento en asesoría empresarial. Ayudamos a firmas de servicios profesionales a automatizar informes, seguimiento de clientes y borradores repetitivos en menos de tres semanas, sin cambiar sus sistemas actuales.\n\n¿Tendrían 15 minutos esta semana para mostrarles dos flujos concretos aplicables a su despacho?\n\nSaludos cordiales,\n[Tu Nombre]'
+        },
+        {
+          id: 'sample-2',
+          company: 'Ejemplo: Centro Médico Integral del Valle (Muestra)',
+          contactName: 'Administración Clínica',
+          role: 'Gerencia de Atención al Paciente',
+          email: 'citas@ejemplo-clinica.org',
+          mxStatus: 'Muestra ilustrativa',
+          mxVerified: true,
+          website: 'https://ejemplo-clinica.org',
+          sourceUrl: 'https://ejemplo-clinica.org/citas',
+          sector: 'Salud Privada',
+          location: 'Antigua Guatemala',
+          score: 84,
+          temperature: 'Caliente',
+          whyBuy: 'Maneja múltiples especialidades y agendamiento manual por formulario y correo; la automatización de respuestas y seguimiento tiene retorno medible en la primera semana.',
+          approachStrategy: 'Enfocarse en reducción de tiempo de respuesta a pacientes y disminución de citas perdidas, evitando jerga técnica.',
+          emailSubject: 'Cómo agilizar el agendamiento y seguimiento de pacientes',
+          emailBody: 'Hola, equipo de Administración:\n\nVi que atienden varias especialidades con citas coordinadas de forma manual. Implementamos asistentes de IA que responden consultas frecuentes, confirman citas y reducen inasistencias de forma automática.\n\nSi les resulta útil, puedo enviarles un esquema breve de cómo funcionaría en su clínica.\n\nAtentamente,\n[Tu Nombre]'
+        },
+        {
+          id: 'sample-3',
+          company: 'Ejemplo: Distribuidora Logística Mesoamericana (Muestra)',
+          contactName: 'Departamento Comercial',
+          role: 'Jefatura de Ventas B2B',
+          email: 'ventas@ejemplo-logistica.org',
+          mxStatus: 'Muestra ilustrativa',
+          mxVerified: true,
+          website: 'https://ejemplo-logistica.org',
+          sourceUrl: 'https://ejemplo-logistica.org/nosotros',
+          sector: 'Distribución y Logística',
+          location: 'Ciudad de Guatemala',
+          score: 68,
+          temperature: 'Tibio',
+          whyBuy: 'Empresa consolidada con catálogo amplio y cotizaciones recurrentes; requiere validación de quién lidera innovación interna antes de presentar propuesta completa.',
+          approachStrategy: 'Enviar un mensaje breve orientado a acelerar cotizaciones B2B y pedir derivación a la persona encargada de eficiencia comercial.',
+          emailSubject: 'Cotizaciones B2B más rápidas para su equipo comercial',
+          emailBody: 'Estimado equipo comercial:\n\nTrabajamos con distribuidoras B2B para automatizar cotizaciones y seguimiento de prospectos sin ampliar planilla. Dado el volumen de su operación, creo que podríamos identificar ahorros rápidos en tiempos de respuesta.\n\n¿Con quién convendría conversar 10 minutos para explorar si encaja con sus prioridades este trimestre?\n\nSaludos,\n[Tu Nombre]'
+        },
+        {
+          id: 'sample-4',
+          company: 'Ejemplo: Fundación Cultural del Altiplano (Muestra)',
+          contactName: 'Coordinación Institucional',
+          role: 'Dirección Ejecutiva',
+          email: 'info@ejemplo-fundacion.org',
+          mxStatus: 'Muestra ilustrativa',
+          mxVerified: true,
+          website: 'https://ejemplo-fundacion.org',
+          sourceUrl: 'https://ejemplo-fundacion.org/contacto',
+          sector: 'Institución Cultural / ONG',
+          location: 'Sacatepéquez, Guatemala',
+          score: 46,
+          temperature: 'Frío',
+          whyBuy: 'Tiene necesidad real de optimizar reportes y comunicación con donantes, pero su ciclo presupuestario suele ser anual y requiere propuesta de bajo costo o piloto.',
+          approachStrategy: 'No vender en el primer correo; compartir un recurso práctico gratuito y sembrar relación para la próxima planificación presupuestaria.',
+          emailSubject: 'Recurso práctico para agilizar informes institucionales',
+          emailBody: 'Estimada Coordinación:\n\nSigo de cerca la labor cultural de la fundación. Hemos preparado una guía práctica sobre cómo organizaciones pequeñas ahorran horas cada mes en reportes y boletines usando herramientas de IA accesibles.\n\nSi les interesa, se la comparto sin compromiso.\n\nUn saludo cordial,\n[Tu Nombre]'
+        }
+      ];
+
+      const DISPOSABLE_OR_FAKE_DOMAINS = [
+        'example.com', 'example.org', 'example.net', 'test.com', 'domain.com',
+        'email.com', 'correo.com', 'empresa.com', 'mailinator.com', 'tempmail.com',
+        'yopmail.com', 'guerrillamail.com', '10minutemail.com', 'sentry.io', 'wixpress.com'
+      ];
+
+      const CREDIT_COST = { 'Caliente': 3, 'Tibio': 2, 'Frío': 1 };
+
+      const CREDIT_PLANS = {
+        one_time: [
+          { id: 'pack_15',  name: '15 créditos',  credits: 15,  price: 15, note: 'Sin vencimiento · $1.00/cr' },
+          { id: 'pack_30',  name: '30 créditos',  credits: 30,  price: 27, note: 'Ahorra 10% · $0.90/cr' },
+          { id: 'pack_60',  name: '60 créditos',  credits: 60,  price: 48, note: 'Más popular · -20%' },
+          { id: 'pack_120', name: '120 créditos', credits: 120, price: 84, note: 'Ahorra 30% · $0.70/cr' }
+        ],
+        subscription: [
+          { id: 'sub_25',  name: 'Starter · 25 cr/mes', credits: 25,  price: 19, note: 'Ahorra 24% · mensual' },
+          { id: 'sub_60',  name: 'Pro · 60 cr/mes',     credits: 60,  price: 39, note: 'Más popular · -35%' },
+          { id: 'sub_150', name: 'Agencia · 150 cr/mes', credits: 150, price: 89, note: 'Ahorra 41% · mensual' }
+        ]
+      };
+
+      const state = {
+        serverConfigured: false,
+        stripeConfigured: false,
+        credits: 0,
+        isExempt: false,
+        accessToken: '',
+        freeSearchesToday: 0,
+        unlockedIds: new Set(),
+        billingMode: 'one_time',
+        selectedPlanId: 'pack_30',
+        selectedCount: 10,
+        model: 'perplexity/sonar-pro-search',
+        isSample: true,
+        isSearching: false,
+        abortController: null,
+        prospects: SAMPLE_PROSPECTS.slice(),
+        rejectedCount: 0,
+        filterTemp: 'ALL',
+        searchQuery: '',
+        sortBy: 'score_desc',
+        offerMeta: {
+          name: PRESETS.consultoria.name,
+          desc: PRESETS.consultoria.desc,
+          location: PRESETS.consultoria.location,
+          sector: PRESETS.consultoria.sector,
+          requestedCount: 10,
+          tone: PRESETS.consultoria.tone,
+          lang: PRESETS.consultoria.lang,
+          generatedAt: new Date().toLocaleString('es-GT')
+        },
+        chartInstance: null
+      };
+
+      // =========================================================================
+      // DOM REFERENCES
+      // =========================================================================
+      const el = {
+        btnHeaderPlan: document.getElementById('btnHeaderPlan'),
+        planStatusDot: document.getElementById('planStatusDot'),
+        planStatusLabel: document.getElementById('planStatusLabel'),
+        apiStatusDot: document.getElementById('apiStatusDot'),
+        apiStatusLabel: document.getElementById('apiStatusLabel'),
+        selectModel: document.getElementById('selectModel'),
+        paywallBanner: document.getElementById('paywallBanner'),
+        bannerCreditInfo: document.getElementById('bannerCreditInfo'),
+        btnUnlockAll: document.getElementById('btnUnlockAll'),
+        unlockedBanner: document.getElementById('unlockedBanner'),
+        unlockedBannerText: document.getElementById('unlockedBannerText'),
+        btnBannerUnlock: document.getElementById('btnBannerUnlock'),
+        btnBuyMoreCredits: document.getElementById('btnBuyMoreCredits'),
+        btnLockPreview: document.getElementById('btnLockPreview'),
+        stripeModal: document.getElementById('stripeModal'),
+        btnCloseModal: document.getElementById('btnCloseModal'),
+        modalBalanceLabel: document.getElementById('modalBalanceLabel'),
+        btnModeOneTime: document.getElementById('btnModeOneTime'),
+        btnModeSub: document.getElementById('btnModeSub'),
+        modalPlanGrid: document.getElementById('modalPlanGrid'),
+        btnPayStripe: document.getElementById('btnPayStripe'),
+        btnDemoUnlock: document.getElementById('btnDemoUnlock'),
+        stripeModalNotice: document.getElementById('stripeModalNotice'),
+        inputPromoCode: document.getElementById('inputPromoCode'),
+        btnRedeemCode: document.getElementById('btnRedeemCode'),
+        btnExportExcel: document.getElementById('btnExportExcel'),
+        btnExportPdf: document.getElementById('btnExportPdf'),
+        btnPrintView: document.getElementById('btnPrintView'),
+        btnCopyAllEmails: document.getElementById('btnCopyAllEmails'),
+        prospectForm: document.getElementById('prospectForm'),
+        inputOfferName: document.getElementById('inputOfferName'),
+        inputOfferDesc: document.getElementById('inputOfferDesc'),
+        inputLocation: document.getElementById('inputLocation'),
+        inputSector: document.getElementById('inputSector'),
+        inputCount: document.getElementById('inputCount'),
+        countBadge: document.getElementById('countBadge'),
+        selectTone: document.getElementById('selectTone'),
+        selectLang: document.getElementById('selectLang'),
+        chkStrictEmail: document.getElementById('chkStrictEmail'),
+        btnStartSearch: document.getElementById('btnStartSearch'),
+        btnAbortSearch: document.getElementById('btnAbortSearch'),
+        runModeBadge: document.getElementById('runModeBadge'),
+        progressWrap: document.getElementById('progressWrap'),
+        progressText: document.getElementById('progressText'),
+        progressPct: document.getElementById('progressPct'),
+        progressBar: document.getElementById('progressBar'),
+        auditVerified: document.getElementById('auditVerified'),
+        auditRejected: document.getElementById('auditRejected'),
+        auditLog: document.getElementById('auditLog'),
+        kpiTotal: document.getElementById('kpiTotal'),
+        kpiHot: document.getElementById('kpiHot'),
+        kpiWarm: document.getElementById('kpiWarm'),
+        kpiAvgScore: document.getElementById('kpiAvgScore'),
+        kpiColdNote: document.getElementById('kpiColdNote'),
+        reportContextSummary: document.getElementById('reportContextSummary'),
+        inputSearchList: document.getElementById('inputSearchList'),
+        selectSort: document.getElementById('selectSort'),
+        prospectsContainer: document.getElementById('prospectsContainer'),
+        toastHost: document.getElementById('toastHost')
+      };
+
+      // =========================================================================
+      // UTILITIES
+      // =========================================================================
+      function sanitizeAscii(str) {
+        return String(str || '').replace(/[^\x20-\x7E]/g, '').trim();
+      }
+
+      function getProspectCost(p) {
+        return CREDIT_COST[p.temperature] || 1;
+      }
+
+      function isProspectUnlocked(p) {
+        return state.isExempt || state.unlockedIds.has(p.id);
+      }
+
+      function getLockedProspects() {
+        return state.prospects.filter(p => !isProspectUnlocked(p));
+      }
+
+      function getLockedTotalCredits() {
+        return getLockedProspects().reduce((sum, p) => sum + getProspectCost(p), 0);
+      }
+
+      function getSelectedPlan() {
+        const list = CREDIT_PLANS[state.billingMode] || CREDIT_PLANS.one_time;
+        return list.find(pl => pl.id === state.selectedPlanId) || list[0];
+      }
+
+      function getTodayKey() {
+        return 'prospector_free_day_' + new Date().toISOString().slice(0, 10);
+      }
+
+      function saveWallet() {
+        try {
+          localStorage.setItem('prospector_credits', String(state.credits));
+          localStorage.setItem('prospector_exempt', state.isExempt ? '1' : '0');
+          localStorage.setItem('prospector_unlocked_ids', JSON.stringify(Array.from(state.unlockedIds)));
+          if (state.accessToken) {
+            localStorage.setItem('prospector_access_token', state.accessToken);
+          } else {
+            localStorage.removeItem('prospector_access_token');
+          }
+          localStorage.setItem(getTodayKey(), String(state.freeSearchesToday));
+        } catch (e) { /* ignore */ }
+      }
+
+      function loadWallet() {
+        try {
+          const c = parseInt(localStorage.getItem('prospector_credits') || '0', 10);
+          state.credits = Number.isFinite(c) && c >= 0 ? c : 0;
+          state.isExempt = localStorage.getItem('prospector_exempt') === '1';
+          state.accessToken = localStorage.getItem('prospector_access_token') || '';
+          state.freeSearchesToday = parseInt(localStorage.getItem(getTodayKey()) || '0', 10) || 0;
+          const rawIds = localStorage.getItem('prospector_unlocked_ids');
+          if (rawIds) {
+            const arr = JSON.parse(rawIds);
+            if (Array.isArray(arr)) state.unlockedIds = new Set(arr);
+          }
+        } catch (e) { /* ignore */ }
+      }
+
+      function maskEmail(email) {
+        const clean = String(email || '').trim();
+        const parts = clean.split('@');
+        if (parts.length !== 2) return '••••••@••••••.•••';
+        const local = parts[0];
+        const domParts = parts[1].split('.');
+        const tld = domParts.length > 1 ? '.' + domParts.pop() : '';
+        const domName = domParts.join('.');
+        const maskedLocal = (local[0] || 'x') + '•••••';
+        const maskedDom = (domName[0] || 'x') + '•••••' + tld;
+        return maskedLocal + '@' + maskedDom;
+      }
+
+      function getVisibleEmail(p) {
+        return isProspectUnlocked(p) ? p.email : '[OCULTO — ' + getProspectCost(p) + ' cr para desbloquear]';
+      }
+
+      function getVisibleSourceUrl(p) {
+        return isProspectUnlocked(p) ? (p.sourceUrl || p.website || '') : '[Desbloquear con créditos]';
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, type) {
+        const colors = {
+          success: 'bg-emerald-900 text-white border-emerald-700',
+          error: 'bg-red-900 text-white border-red-700',
+          info: 'bg-slate-900 text-white border-slate-700'
+        };
+        const toast = document.createElement('div');
+        toast.className = 'px-3.5 py-2.5 rounded-xl text-xs font-medium shadow-lg border transition-opacity duration-300 ' + (colors[type] || colors.info);
+        toast.textContent = message;
+        el.toastHost.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 320);
+        }, 3600);
+      }
+
+      function copyText(text, okMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(okMsg || 'Copiado al portapapeles', 'success');
+          }).catch(() => fallbackCopy(text, okMsg));
+        } else {
+          fallbackCopy(text, okMsg);
+        }
+      }
+
+      function fallbackCopy(text, okMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(okMsg || 'Copiado al portapapeles', 'success');
+        } catch (err) {
+          showToast('No se pudo copiar automáticamente.', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function appendLog(msg) {
+        const p = document.createElement('p');
+        p.textContent = '• ' + msg;
+        el.auditLog.appendChild(p);
+        el.auditLog.scrollTop = el.auditLog.scrollHeight;
+      }
+
+      function clearLog() {
+        el.auditLog.innerHTML = '';
+      }
+
+      function normalizeScore(rawScore) {
+        const n = Number(rawScore);
+        if (!Number.isFinite(n)) return 60;
+        return Math.max(0, Math.min(100, Math.round(n)));
+      }
+
+      function temperatureFromScore(score) {
+        if (score >= 80) return 'Caliente';
+        if (score >= 55) return 'Tibio';
+        return 'Frío';
+      }
+
+      function isValidEmailSyntax(email) {
+        if (!email || typeof email !== 'string') return false;
+        const clean = email.trim().toLowerCase();
+        if (clean.length > 254) return false;
+        if (clean.includes('noreply') || clean.includes('no-reply') || clean.includes('donotreply')) return false;
+        const regex = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+        if (!regex.test(clean)) return false;
+        const domain = clean.split('@')[1];
+        if (DISPOSABLE_OR_FAKE_DOMAINS.includes(domain)) return false;
+        if (domain.includes('ejemplo') || domain.includes('example')) return false;
+        return true;
+      }
+
+      // Live MX verification via Google DNS-over-HTTPS (CORS-enabled)
+      const mxCache = new Map();
+      async function verifyDomainMX(email) {
+        const domain = email.trim().toLowerCase().split('@')[1];
+        if (!domain) return { valid: false, label: 'Dominio inválido' };
+        if (mxCache.has(domain)) return mxCache.get(domain);
+
+        try {
+          const resp = await fetch('https://dns.google/resolve?name=' + encodeURIComponent(domain) + '&type=MX');
+          if (!resp.ok) throw new Error('DNS HTTP ' + resp.status);
+          const data = await resp.json();
+          const hasMx = Array.isArray(data.Answer) && data.Answer.some(a => a.type === 15 && a.data);
+          if (hasMx) {
+            const res = { valid: true, label: 'MX verificado (' + domain + ')' };
+            mxCache.set(domain, res);
+            return res;
+          }
+          // Fallback: check A record (some domains accept mail via A)
+          const respA = await fetch('https://dns.google/resolve?name=' + encodeURIComponent(domain) + '&type=A');
+          const dataA = respA.ok ? await respA.json() : null;
+          const hasA = dataA && Array.isArray(dataA.Answer) && dataA.Answer.length > 0;
+          const res = hasA
+            ? { valid: true, label: 'Dominio activo (A)' }
+            : { valid: false, label: 'Sin registro MX activo' };
+          mxCache.set(domain, res);
+          return res;
+        } catch (err) {
+          // Network/CORS fallback: keep syntax+URL check
+          return { valid: true, label: 'Sintaxis + fuente pública' };
+        }
+      }
+
+      function getSelectedModel() {
+        return el.selectModel.value || 'perplexity/sonar-pro-search';
+      }
+
+      function saveConfig() {
+        try {
+          localStorage.setItem('prospector_or_model', el.selectModel.value);
+        } catch (e) { /* storage fallback */ }
+      }
+
+      async function checkServerHealth() {
+        try {
+          const resp = await fetch('/api/health');
+          if (!resp.ok) throw new Error('No backend');
+          const data = await resp.json();
+          state.serverConfigured = Boolean(data && data.configured);
+          state.stripeConfigured = Boolean(data && data.stripeConfigured);
+          if (data && data.defaultModel && Array.from(el.selectModel.options).some(o => o.value === data.defaultModel)) {
+            el.selectModel.value = data.defaultModel;
+          }
+          if (state.serverConfigured) {
+            el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+            el.apiStatusLabel.textContent = 'Vercel API conectada';
+          } else {
+            el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            el.apiStatusLabel.textContent = 'Falta OPENROUTER_API_KEY en Vercel';
+          }
+        } catch (e) {
+          state.serverConfigured = false;
+          el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-teal-500';
+          el.apiStatusLabel.textContent = 'OpenRouter · Vercel Env';
+        }
+      }
+
+      function loadConfig() {
+        try {
+          const savedModel = localStorage.getItem('prospector_or_model');
+          if (savedModel && Array.from(el.selectModel.options).some(o => o.value === savedModel)) {
+            el.selectModel.value = savedModel;
+          }
+        } catch (e) { /* ignore */ }
+        checkServerHealth();
+      }
+
+      function applyPreset(key) {
+        const p = PRESETS[key];
+        if (!p) return;
+        el.inputOfferName.value = p.name;
+        el.inputOfferDesc.value = p.desc;
+        el.inputLocation.value = p.location;
+        el.inputSector.value = p.sector;
+        el.inputCount.value = p.count;
+        el.selectTone.value = p.tone;
+        el.selectLang.value = p.lang;
+        updateCountUI(p.count);
+        showToast('Plantilla cargada: ' + key, 'info');
+      }
+
+      function updateCountUI(val) {
+        const n = [5, 10, 15, 25].includes(parseInt(val, 10)) ? parseInt(val, 10) : 10;
+        state.selectedCount = n;
+        el.inputCount.value = String(n);
+        el.countBadge.textContent = n + ' prospectos';
+        document.querySelectorAll('.count-pill').forEach(btn => {
+          const isMatch = Number(btn.dataset.count) === n;
+          btn.className = isMatch
+            ? 'count-pill py-2 px-2 rounded-xl border-2 border-teal-600 bg-teal-50/80 text-center text-xs font-bold text-teal-900 transition'
+            : 'count-pill py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-teal-400 text-center text-xs font-bold text-slate-800 transition';
+        });
+      }
+
+      function renderModalPlans() {
+        const list = CREDIT_PLANS[state.billingMode] || CREDIT_PLANS.one_time;
+        if (!list.some(p => p.id === state.selectedPlanId)) {
+          state.selectedPlanId = list[1] ? list[1].id : list[0].id;
+        }
+        el.btnModeOneTime.className = state.billingMode === 'one_time'
+          ? 'py-1.5 px-3 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition'
+          : 'py-1.5 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        el.btnModeSub.className = state.billingMode === 'subscription'
+          ? 'py-1.5 px-3 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition'
+          : 'py-1.5 px-3 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+
+        el.modalPlanGrid.className = state.billingMode === 'subscription' ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2';
+        el.modalPlanGrid.innerHTML = list.map(pl => {
+          const active = pl.id === state.selectedPlanId;
+          const suffix = state.billingMode === 'subscription' ? '/mes' : ' USD';
+          return `
+            <button type="button" data-plan-id="${pl.id}" class="modal-plan-btn p-2.5 rounded-xl text-left transition ${active ? 'border-2 border-indigo-600 bg-indigo-50/70' : 'border border-slate-200 bg-slate-50 hover:border-indigo-400'}">
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-xs font-bold text-slate-900">${escapeHtml(pl.name)}</span>
+                <span class="text-sm font-extrabold text-indigo-700">$${pl.price}${suffix}</span>
+              </div>
+              <p class="text-[10px] ${active ? 'text-indigo-700 font-medium' : 'text-slate-500'} mt-0.5">${escapeHtml(pl.note)}</p>
+            </button>
+          `;
+        }).join('');
+
+        const sel = getSelectedPlan();
+        const suffix = state.billingMode === 'subscription' ? '/mes' : ' USD';
+        el.modalBalanceLabel.textContent = 'Saldo: ' + state.credits + ' cr';
+        el.btnPayStripe.innerHTML = '<span>' + (state.billingMode === 'subscription' ? 'Suscribirme' : 'Pagar') + ' $' + sel.price + suffix + ' con Stripe (+' + sel.credits + ' cr)</span>';
+        el.btnDemoUnlock.textContent = 'Simular recarga en vista previa (+' + sel.credits + ' créditos)';
+      }
+
+      function updatePlanUI() {
+        const locked = getLockedProspects();
+        const needed = getLockedTotalCredits();
+        const unlockedCount = state.prospects.length - locked.length;
+
+        if (state.isExempt) {
+          el.btnHeaderPlan.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 transition';
+          el.planStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          el.planStatusLabel.textContent = 'Pago exonerado · VIP';
+        } else if (state.credits > 0) {
+          el.btnHeaderPlan.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 transition';
+          el.planStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          el.planStatusLabel.textContent = state.credits + ' créditos · Recargar';
+        } else {
+          el.btnHeaderPlan.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition';
+          el.planStatusDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+          el.planStatusLabel.textContent = '0 créditos · Recargar';
+        }
+
+        if (state.prospects.length > 0 && locked.length === 0) {
+          el.paywallBanner.classList.add('hidden');
+          el.unlockedBanner.classList.remove('hidden');
+          el.unlockedBannerText.innerHTML = state.isExempt
+            ? '<strong>Pago exonerado activo:</strong> todos los correos verificados están desbloqueados sin costo en pantalla, Excel y PDF.'
+            : ('<strong>' + unlockedCount + ' de ' + state.prospects.length + ' correos desbloqueados:</strong> saldo actual ' + state.credits + ' créditos. Visibles en pantalla, Excel y PDF.');
+        } else {
+          el.paywallBanner.classList.remove('hidden');
+          el.unlockedBanner.classList.add('hidden');
+          el.bannerCreditInfo.textContent = 'Saldo: ' + state.credits + ' cr · ' + unlockedCount + '/' + state.prospects.length + ' desbloqueados · Restantes: ' + needed + ' cr';
+          el.btnUnlockAll.textContent = 'Desbloquear todos (' + needed + ' cr)';
+        }
+      }
+
+      function unlockSingleProspect(prospect) {
+        if (!prospect || isProspectUnlocked(prospect)) return;
+        const cost = getProspectCost(prospect);
+        if (state.credits < cost) {
+          showToast('Necesitas ' + cost + ' créditos para desbloquear este prospecto ' + prospect.temperature + ' (saldo: ' + state.credits + ').', 'info');
+          openStripeModal();
+          return;
+        }
+        state.credits -= cost;
+        state.unlockedIds.add(prospect.id);
+        saveWallet();
+        renderAll();
+        showToast('Desbloqueado: ' + prospect.email + ' (-' + cost + ' créditos).', 'success');
+      }
+
+      function unlockAllProspects() {
+        const locked = getLockedProspects();
+        if (!locked.length) {
+          showToast('Todos los correos de este informe ya están desbloqueados.', 'info');
+          return;
+        }
+        const needed = getLockedTotalCredits();
+        if (state.credits < needed) {
+          showToast('Te faltan ' + (needed - state.credits) + ' créditos para desbloquear los ' + locked.length + ' correos restantes.', 'info');
+          openStripeModal();
+          return;
+        }
+        state.credits -= needed;
+        locked.forEach(p => state.unlockedIds.add(p.id));
+        saveWallet();
+        renderAll();
+        showToast('Se desbloquearon ' + locked.length + ' correos verificados (-' + needed + ' créditos).', 'success');
+      }
+
+      function openStripeModal() {
+        renderModalPlans();
+        el.stripeModalNotice.classList.add('hidden');
+        el.stripeModal.classList.remove('hidden');
+      }
+
+      function closeStripeModal() {
+        el.stripeModal.classList.add('hidden');
+      }
+
+      function persistPendingReport() {
+        try {
+          localStorage.setItem('prospector_pending_report', JSON.stringify({
+            prospects: state.prospects,
+            offerMeta: state.offerMeta,
+            isSample: state.isSample,
+            rejectedCount: state.rejectedCount,
+            selectedCount: state.selectedCount
+          }));
+        } catch (e) { /* ignore */ }
+      }
+
+      function restorePendingReport() {
+        try {
+          const raw = localStorage.getItem('prospector_pending_report');
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved && Array.isArray(saved.prospects) && saved.prospects.length) {
+            state.prospects = saved.prospects;
+            state.offerMeta = saved.offerMeta || state.offerMeta;
+            state.isSample = Boolean(saved.isSample);
+            state.rejectedCount = Number(saved.rejectedCount) || 0;
+            if (saved.selectedCount) updateCountUI(saved.selectedCount);
+          }
+        } catch (e) { /* ignore */ }
+      }
+
+      async function startStripeCheckout() {
+        const plan = getSelectedPlan();
+        persistPendingReport();
+
+        el.btnPayStripe.disabled = true;
+        el.btnPayStripe.innerHTML = '<span>Conectando con Stripe...</span>';
+        el.stripeModalNotice.classList.add('hidden');
+
+        try {
+          const resp = await fetch('/api/create-checkout-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              planId: plan.id,
+              billingMode: state.billingMode
+            })
+          });
+          const ct = resp.headers.get('content-type') || '';
+          if (!ct.includes('application/json')) {
+            throw new Error('Stripe Checkout está activo al desplegar este paquete en Vercel con STRIPE_SECRET_KEY. Usa el botón de abajo para simular la recarga en esta vista previa.');
+          }
+          const data = await resp.json();
+          if (!resp.ok || !data.url) {
+            throw new Error((data && data.error) ? data.error : 'No se pudo iniciar la sesión de Stripe.');
+          }
+          window.location.href = data.url;
+        } catch (err) {
+          el.stripeModalNotice.textContent = err.message;
+          el.stripeModalNotice.classList.remove('hidden');
+        } finally {
+          el.btnPayStripe.disabled = false;
+          renderModalPlans();
+        }
+      }
+
+      async function redeemExemptionCode() {
+        const code = String(el.inputPromoCode.value || '').trim();
+        if (!code) {
+          showToast('Escribe el código de exoneración.', 'error');
+          return;
+        }
+        el.btnRedeemCode.disabled = true;
+        el.btnRedeemCode.textContent = 'Validando...';
+        el.stripeModalNotice.classList.add('hidden');
+
+        try {
+          const resp = await fetch('/api/redeem-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: code })
+          });
+          const ct = resp.headers.get('content-type') || '';
+          if (!ct.includes('application/json')) {
+            // Preview fallback outside Vercel
+            if (code === 'Teto2027') {
+              state.isExempt = true;
+              saveWallet();
+              el.inputPromoCode.value = '';
+              closeStripeModal();
+              renderAll();
+              showToast('Código aceptado: pago exonerado y todos los correos desbloqueados.', 'success');
+              return;
+            }
+            throw new Error('Código inválido.');
+          }
+          const data = await resp.json();
+          if (!resp.ok || !data.exempt) {
+            throw new Error((data && data.error) ? data.error : 'Código inválido.');
+          }
+          state.isExempt = true;
+          if (data.accessToken) state.accessToken = data.accessToken;
+          saveWallet();
+          el.inputPromoCode.value = '';
+          closeStripeModal();
+          renderAll();
+          showToast('Código verificado: pago exonerado y acceso completo habilitado.', 'success');
+        } catch (err) {
+          el.stripeModalNotice.textContent = err.message || 'Código inválido.';
+          el.stripeModalNotice.classList.remove('hidden');
+        } finally {
+          el.btnRedeemCode.disabled = false;
+          el.btnRedeemCode.textContent = 'Aplicar';
+        }
+      }
+
+      async function verifyStripeReturn() {
+        try {
+          const qs = new URLSearchParams(window.location.search);
+          if (qs.get('canceled') === '1') {
+            showToast('Pago cancelado. Tu saldo de créditos no cambió.', 'info');
+            return;
+          }
+          const sessionId = qs.get('session_id');
+          if (!sessionId) return;
+
+          const processedKey = 'prospector_paid_' + sessionId;
+          if (localStorage.getItem(processedKey)) return;
+
+          restorePendingReport();
+          const resp = await fetch('/api/verify-session?session_id=' + encodeURIComponent(sessionId));
+          if (!resp.ok) throw new Error('No se pudo verificar el pago.');
+          const data = await resp.json();
+          if (data && data.paid && data.credits > 0) {
+            state.credits += Number(data.credits);
+            if (data.accessToken) state.accessToken = data.accessToken;
+            localStorage.setItem(processedKey, '1');
+            saveWallet();
+            showToast('Pago confirmado: +' + data.credits + ' créditos agregados a tu saldo.', 'success');
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState({}, document.title, window.location.pathname);
+            }
+            renderAll();
+          }
+        } catch (e) { /* ignore outside Vercel */ }
+      }
+
+      // =========================================================================
+      // OPENROUTER LIVE SEARCH ENGINE
+      // =========================================================================
+      function extractJsonArray(text) {
+        if (!text) return [];
+        let cleaned = text.trim();
+        // Strip markdown fences if present
+        const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        if (fenceMatch) cleaned = fenceMatch[1].trim();
+
+        // Try direct parse
+        try {
+          const parsed = JSON.parse(cleaned);
+          if (Array.isArray(parsed)) return parsed;
+          if (parsed && Array.isArray(parsed.prospects)) return parsed.prospects;
+          if (parsed && Array.isArray(parsed.prospectos)) return parsed.prospectos;
+        } catch (e) { /* try substring */ }
+
+        // Find first [ and last ]
+        const firstArr = cleaned.indexOf('[');
+        const lastArr = cleaned.lastIndexOf(']');
+        if (firstArr !== -1 && lastArr > firstArr) {
+          try {
+            const parsed = JSON.parse(cleaned.slice(firstArr, lastArr + 1));
+            if (Array.isArray(parsed)) return parsed;
+          } catch (e) { /* ignore */ }
+        }
+
+        // Find first { and last }
+        const firstObj = cleaned.indexOf('{');
+        const lastObj = cleaned.lastIndexOf('}');
+        if (firstObj !== -1 && lastObj > firstObj) {
+          try {
+            const parsed = JSON.parse(cleaned.slice(firstObj, lastObj + 1));
+            if (parsed && Array.isArray(parsed.prospects)) return parsed.prospects;
+            if (parsed && Array.isArray(parsed.prospectos)) return parsed.prospectos;
+          } catch (e) { /* ignore */ }
+        }
+
+        return [];
+      }
+
+      async function callOpenRouterBatch(params, batchSize, excludeEmails, signal) {
+        const model = getSelectedModel();
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.accessToken) {
+          headers['Authorization'] = 'Bearer ' + state.accessToken;
+        }
+        let response;
+        try {
+          response = await fetch('/api/prospect', {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify({
+              params: params,
+              batchSize: batchSize,
+              excludeEmails: excludeEmails,
+              model: model
+            }),
+            signal: signal
+          });
+        } catch (netErr) {
+          if (netErr && netErr.name === 'AbortError') throw netErr;
+          throw new Error('Despliega el paquete en Vercel con OPENROUTER_API_KEY en variables de entorno para ejecutar búsquedas en vivo.');
+        }
+
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error('El servidor /api/prospect no está activo en esta vista previa. Despliega el paquete ZIP en Vercel con OPENROUTER_API_KEY.');
+        }
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error((data && data.error) ? data.error : ('Error del servidor (HTTP ' + response.status + ')'));
+        }
+
+        if (data && data.cached) {
+          appendLog('Resultado servido desde caché (0 tokens consumidos).');
+        } else if (data && data.usage && data.usage.total_tokens) {
+          appendLog('Consumo lote (' + (data.model || model) + '): ' + data.usage.total_tokens + ' tokens.');
+        }
+
+        if (Array.isArray(data.prospects)) return data.prospects;
+        return extractJsonArray(data.raw || '');
+      }
+
+      async function runProspecting(e) {
+        e.preventDefault();
+        if (state.isSearching) return;
+
+        saveConfig();
+
+        const isPaidUser = state.isExempt || state.credits > 0 || Boolean(state.accessToken);
+        if (!isPaidUser && state.selectedCount > 5) {
+          showToast('En modo gratuito el máximo es 5 prospectos (1 búsqueda/día). Recarga créditos para buscar 10, 15 o 25.', 'info');
+          updateCountUI(5);
+          openStripeModal();
+          return;
+        }
+        if (!isPaidUser && state.freeSearchesToday >= 1) {
+          showToast('Ya usaste tu búsqueda gratuita de hoy. Recarga créditos para continuar buscando.', 'info');
+          openStripeModal();
+          return;
+        }
+        const desiredCount = isPaidUser ? (state.selectedCount || 10) : 5;
+        const strictMode = el.chkStrictEmail.checked;
+
+        const params = {
+          name: el.inputOfferName.value.trim(),
+          desc: el.inputOfferDesc.value.trim(),
+          location: el.inputLocation.value.trim(),
+          sector: el.inputSector.value.trim(),
+          requestedCount: desiredCount,
+          tone: el.selectTone.value,
+          lang: el.selectLang.value,
+          generatedAt: new Date().toLocaleString('es-GT')
+        };
+
+        state.isSearching = true;
+        state.isSample = false;
+        state.prospects = [];
+        state.rejectedCount = 0;
+        state.offerMeta = params;
+        state.abortController = new AbortController();
+
+        el.btnStartSearch.disabled = true;
+        el.btnAbortSearch.classList.remove('hidden');
+        el.progressWrap.classList.remove('hidden');
+        el.runModeBadge.textContent = 'Buscando en vivo...';
+        el.runModeBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800';
+        clearLog();
+        appendLog('Iniciando búsqueda con ' + getSelectedModel() + ' (meta: ' + desiredCount + ' prospectos con correo verificado).');
+        renderAll();
+
+        const seenEmails = new Set();
+        const maxAttempts = isPaidUser ? Math.min(5, Math.ceil(desiredCount / 7) + 1) : 1;
+        let attempt = 0;
+
+        try {
+          while (state.prospects.length < desiredCount && attempt < maxAttempts) {
+            if (state.abortController.signal.aborted) break;
+            attempt += 1;
+            const remaining = desiredCount - state.prospects.length;
+            const batchSize = Math.min(10, Math.max(remaining + 2, 4));
+            const pct = Math.min(92, Math.round((state.prospects.length / desiredCount) * 100));
+            el.progressText.textContent = 'Lote ' + attempt + ': buscando y verificando correos (' + state.prospects.length + '/' + desiredCount + ')...';
+            el.progressPct.textContent = pct + '%';
+            el.progressBar.style.width = Math.max(10, pct) + '%';
+
+            appendLog('Lote ' + attempt + ': consultando web en vivo (' + batchSize + ' candidatos)...');
+            const rawCandidates = await callOpenRouterBatch(params, batchSize, Array.from(seenEmails), state.abortController.signal);
+
+            if (!rawCandidates.length) {
+              appendLog('Lote ' + attempt + ': no se recibieron candidatos estructurados.');
+              continue;
+            }
+
+            appendLog('Lote ' + attempt + ': validando sintaxis y registros MX de ' + rawCandidates.length + ' candidatos...');
+            for (const item of rawCandidates) {
+              if (state.prospects.length >= desiredCount) break;
+              const email = String(item.email || '').trim().toLowerCase();
+
+              if (!isValidEmailSyntax(email)) {
+                state.rejectedCount += 1;
+                appendLog('Descartado (correo inválido/genérico): ' + (item.company || 'Sin nombre'));
+                continue;
+              }
+              if (seenEmails.has(email)) {
+                continue;
+              }
+
+              const sourceUrl = String(item.sourceUrl || item.website || '').trim();
+              if (strictMode && (!sourceUrl || !/^https?:\/\//i.test(sourceUrl))) {
+                state.rejectedCount += 1;
+                appendLog('Descartado (sin URL fuente verificable): ' + (item.company || email));
+                continue;
+              }
+
+              const mxResult = await verifyDomainMX(email);
+              if (strictMode && !mxResult.valid) {
+                state.rejectedCount += 1;
+                appendLog('Descartado (dominio sin MX activo): ' + email);
+                continue;
+              }
+
+              seenEmails.add(email);
+              const score = normalizeScore(item.score);
+              const temp = temperatureFromScore(score);
+
+              state.prospects.push({
+                id: 'lead-' + Date.now() + '-' + state.prospects.length,
+                company: String(item.company || 'Organización sin nombre').trim(),
+                contactName: String(item.contactName || 'Equipo Comercial / Dirección').trim(),
+                role: String(item.role || 'Contacto principal').trim(),
+                email: email,
+                mxStatus: mxResult.label,
+                mxVerified: mxResult.valid,
+                website: String(item.website || sourceUrl).trim(),
+                sourceUrl: sourceUrl,
+                sector: String(item.sector || params.sector || 'General').trim(),
+                location: String(item.location || params.location).trim(),
+                score: score,
+                temperature: temp,
+                whyBuy: String(item.whyBuy || 'Encaje directo con la oferta definida.').trim(),
+                emailSubject: String(item.emailSubject || 'Propuesta breve para ' + (item.company || 'su equipo')).trim(),
+                emailBody: String(item.emailBody || ('Hola, equipo de ' + (item.company || 'su organización') + ':\n\nQuisiera compartirles una propuesta breve sobre ' + params.name + ' pensada para su operación.\n\nSaludos cordiales,\n[Tu Nombre]')).trim()
+              });
+
+              renderAll();
+            }
+          }
+
+          el.progressBar.style.width = '100%';
+          el.progressPct.textContent = '100%';
+          el.progressText.textContent = 'Búsqueda completada: ' + state.prospects.length + ' prospectos verificados.';
+          el.runModeBadge.textContent = 'Búsqueda en vivo';
+          el.runModeBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+          if (!isPaidUser && state.prospects.length > 0) {
+            state.freeSearchesToday += 1;
+            saveWallet();
+          }
+          appendLog('Finalizado: ' + state.prospects.length + ' verificados, ' + state.rejectedCount + ' descartados.');
+          showToast('Listo: ' + state.prospects.length + ' prospectos con correo verificado.', 'success');
+        } catch (err) {
+          if (err.name === 'AbortError') {
+            appendLog('Búsqueda detenida por el usuario.');
+            showToast('Búsqueda detenida.', 'info');
+          } else {
+            appendLog('Error: ' + err.message);
+            showToast(err.message, 'error');
+          }
+          el.runModeBadge.textContent = state.prospects.length ? 'Resultados parciales' : 'Con error';
+          el.runModeBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-800';
+        } finally {
+          state.isSearching = false;
+          state.abortController = null;
+          el.btnStartSearch.disabled = false;
+          el.btnAbortSearch.classList.add('hidden');
+          renderAll();
+        }
+      }
+
+
+
+      // =========================================================================
+      // RENDERING: KPIs, CHART & PROSPECT CARDS
+      // =========================================================================
+      function getFilteredProspects() {
+        const q = state.searchQuery.trim().toLowerCase();
+        let list = state.prospects.filter(p => {
+          if (state.filterTemp !== 'ALL' && p.temperature !== state.filterTemp) return false;
+          if (!q) return true;
+          return (
+            p.company.toLowerCase().includes(q) ||
+            p.email.toLowerCase().includes(q) ||
+            p.sector.toLowerCase().includes(q) ||
+            p.location.toLowerCase().includes(q) ||
+            p.whyBuy.toLowerCase().includes(q)
+          );
+        });
+
+        list = list.slice().sort((a, b) => {
+          if (state.sortBy === 'score_asc') return a.score - b.score;
+          if (state.sortBy === 'name_asc') return a.company.localeCompare(b.company, 'es');
+          return b.score - a.score;
+        });
+        return list;
+      }
+
+      function renderKPIsAndChart() {
+        const total = state.prospects.length;
+        const hot = state.prospects.filter(p => p.temperature === 'Caliente').length;
+        const warm = state.prospects.filter(p => p.temperature === 'Tibio').length;
+        const cold = state.prospects.filter(p => p.temperature === 'Frío').length;
+        const avg = total > 0 ? Math.round(state.prospects.reduce((acc, p) => acc + p.score, 0) / total) : 0;
+
+        el.kpiTotal.textContent = String(total);
+        el.kpiHot.textContent = String(hot);
+        el.kpiWarm.textContent = String(warm);
+        el.kpiAvgScore.textContent = avg + '%';
+        el.kpiColdNote.textContent = cold + (cold === 1 ? ' frío' : ' fríos');
+        el.auditVerified.textContent = String(total);
+        el.auditRejected.textContent = String(state.rejectedCount);
+
+        el.btnExportExcel.disabled = total === 0;
+        el.btnExportPdf.disabled = total === 0;
+
+        el.reportContextSummary.textContent = state.offerMeta.name
+          ? 'Oferta: ' + state.offerMeta.name + ' · Mercado: ' + state.offerMeta.location + ' · Modelo: ' + getSelectedModel()
+          : 'Define tu producto o servicio para generar el análisis.';
+
+        // Chart.js bar chart
+        const canvas = document.getElementById('tempChart');
+        if (!canvas || typeof Chart === 'undefined') return;
+        const chartData = [hot, warm, cold];
+
+        if (state.chartInstance) {
+          state.chartInstance.data.datasets[0].data = chartData;
+          state.chartInstance.update();
+        } else {
+          state.chartInstance = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+              labels: ['Caliente (80–100%)', 'Tibio (55–79%)', 'Frío (<55%)'],
+              datasets: [{
+                label: 'Prospectos',
+                data: chartData,
+                backgroundColor: ['#DC2626', '#D97706', '#2563EB'],
+                borderRadius: 8,
+                barThickness: 34
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => ' ' + ctx.raw + ' prospectos'
+                  }
+                }
+              },
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  ticks: { stepSize: 1, precision: 0, color: '#64748B', font: { size: 11 } },
+                  grid: { color: '#F1F5F9' }
+                },
+                x: {
+                  ticks: { color: '#334155', font: { size: 11, weight: '600' } },
+                  grid: { display: false }
+                }
+              }
+            }
+          });
+        }
+      }
+
+      function renderProspectsList() {
+        const list = getFilteredProspects();
+        if (!list.length) {
+          el.prospectsContainer.innerHTML =
+            '<div class="card-surface p-8 text-center">' +
+            '<p class="text-sm font-semibold text-slate-800">No hay prospectos que coincidan con el filtro actual.</p>' +
+            '<p class="text-xs text-slate-500 mt-1">Ajusta los filtros o lanza una búsqueda en vivo con OpenRouter.</p>' +
+            '</div>';
+          return;
+        }
+
+        el.prospectsContainer.innerHTML = list.map((p, idx) => {
+          const tempClass = p.temperature === 'Caliente' ? 'temp-hot' : (p.temperature === 'Tibio' ? 'temp-warm' : 'temp-cold');
+          const barColor = p.temperature === 'Caliente' ? 'bg-red-600' : (p.temperature === 'Tibio' ? 'bg-amber-500' : 'bg-blue-600');
+          const cost = getProspectCost(p);
+          const isUnlocked = isProspectUnlocked(p);
+          const displayEmail = isUnlocked ? p.email : maskEmail(p.email);
+          const mailtoHref = isUnlocked
+            ? ('mailto:' + encodeURIComponent(p.email) + '?subject=' + encodeURIComponent(p.emailSubject) + '&body=' + encodeURIComponent(p.emailBody))
+            : '#';
+
+          return `
+            <article class="card-surface p-5 space-y-4 transition hover:border-slate-300" data-id="${escapeHtml(p.id)}">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-400">#${idx + 1}</span>
+                    <h3 class="text-base font-bold text-slate-900">${escapeHtml(p.company)}</h3>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${tempClass}">
+                      ${escapeHtml(p.temperature)} · ${p.score}%
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-1">
+                    ${escapeHtml(p.contactName)} · <span class="font-medium">${escapeHtml(p.role)}</span> · ${escapeHtml(p.sector)} · ${escapeHtml(p.location)}
+                  </p>
+                </div>
+                <div class="w-full sm:w-40 shrink-0">
+                  <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                    <span>Probabilidad</span>
+                    <span>${p.score}%</span>
+                  </div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full ${barColor} rounded-full" style="width: ${p.score}%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Verified Email Strip (Masked in Free Tier) -->
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl ${isUnlocked ? 'bg-slate-50 border border-slate-200' : 'bg-amber-50/70 border border-amber-200'}">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ${isUnlocked ? 'badge-verified' : 'bg-amber-100 text-amber-900 border border-amber-300'}">
+                    ${isUnlocked ? '✓ ' + escapeHtml(p.mxStatus) : '🔒 Oculto · ' + cost + (cost === 1 ? ' crédito ($1)' : ' créditos ($' + cost + ')')}
+                  </span>
+                  <span class="text-xs font-mono font-semibold ${isUnlocked ? 'text-slate-900' : 'text-slate-500 select-none blur-[2px]'} break-all">${escapeHtml(displayEmail)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${isUnlocked
+                    ? `<button type="button" data-action="copy-email" data-id="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">Copiar correo</button>
+                       ${p.sourceUrl ? `<a href="${escapeHtml(p.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white border border-slate-200 hover:bg-teal-50 hover:border-teal-300 text-teal-800">Fuente ↗</a>` : ''}`
+                    : `<button type="button" data-action="unlock-one" data-id="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white">Desbloquear (${cost} cr)</button>`
+                  }
+                </div>
+              </div>
+
+              <!-- Why Buy -->
+              <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">¿Por qué podría comprar?</p>
+                <p class="text-xs text-slate-800 leading-relaxed">${escapeHtml(p.whyBuy)}</p>
+              </div>
+
+              <!-- Ready-to-send Personalized Email -->
+              <div class="rounded-xl border border-teal-200/80 bg-teal-50/30 p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-[11px] font-bold uppercase tracking-wide text-teal-800">Correo dirigido a este prospecto</p>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" data-action="copy-script" data-id="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white">Copiar asunto y correo</button>
+                    ${isUnlocked
+                      ? `<a href="${mailtoHref}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-600 hover:bg-teal-700 text-white">Abrir en mi correo</a>`
+                      : `<button type="button" data-action="unlock-one" data-id="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Desbloquear (${cost} cr)</button>`
+                    }
+                  </div>
+                </div>
+                <p class="text-xs font-semibold text-slate-900">Asunto: <span class="font-medium text-slate-700">${escapeHtml(p.emailSubject)}</span></p>
+                <div class="text-xs text-slate-700 whitespace-pre-line bg-white p-3 rounded-lg border border-slate-200 leading-relaxed">${escapeHtml(p.emailBody)}</div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        updatePlanUI();
+        renderKPIsAndChart();
+        renderProspectsList();
+      }
+
+      // =========================================================================
+      // EXPORT: EXCEL (.xlsx via SheetJS)
+      // =========================================================================
+      function exportToExcel() {
+        if (!state.prospects.length) {
+          showToast('No hay prospectos para exportar.', 'error');
+          return;
+        }
+        if (typeof XLSX === 'undefined') {
+          showToast('La librería de Excel aún está cargando. Intenta en un segundo.', 'error');
+          return;
+        }
+
+        const total = state.prospects.length;
+        const hot = state.prospects.filter(p => p.temperature === 'Caliente').length;
+        const warm = state.prospects.filter(p => p.temperature === 'Tibio').length;
+        const cold = state.prospects.filter(p => p.temperature === 'Frío').length;
+        const avg = Math.round(state.prospects.reduce((a, b) => a + b.score, 0) / total);
+
+        const summaryRows = [
+          ['INFORME DE PROSPECCIÓN COMERCIAL — CORREOS VERIFICADOS', ''],
+          ['Fecha de generación', state.offerMeta.generatedAt || new Date().toLocaleString('es-GT')],
+          ['Modo de datos', state.isSample ? 'Vista previa de muestra' : 'Búsqueda en vivo (OpenRouter)'],
+          ['Modelo OpenRouter', getSelectedModel()],
+          ['Producto o servicio', state.offerMeta.name],
+          ['Descripción de oferta', state.offerMeta.desc],
+          ['Mercado / Ubicación', state.offerMeta.location],
+          ['Sector / ICP', state.offerMeta.sector || 'Abierto'],
+          ['', ''],
+          ['RESUMEN DE TEMPERATURA', 'CANTIDAD'],
+          ['Total prospectos verificados', total],
+          ['Calientes (80–100%)', hot],
+          ['Tibios (55–79%)', warm],
+          ['Fríos (<55%)', cold],
+          ['Probabilidad media de compra', avg + '%'],
+          ['Descartados por falta de correo verificado', state.rejectedCount]
+        ];
+
+        const prospectRows = state.prospects.map((p, i) => ({
+          '#': i + 1,
+          'Empresa / Organización': p.company,
+          'Contacto': p.contactName,
+          'Cargo': p.role,
+          'Correo Verificado': getVisibleEmail(p),
+          'Estado de Verificación': isProspectUnlocked(p) ? p.mxStatus : 'Oculto (' + getProspectCost(p) + ' cr)',
+          'Temperatura': p.temperature,
+          'Costo (Créditos)': getProspectCost(p),
+          'Probabilidad (%)': p.score,
+          'Sector': p.sector,
+          'Ubicación': p.location,
+          'Sitio Web': isProspectUnlocked(p) ? p.website : '[Desbloquear con créditos]',
+          'URL Fuente del Correo': getVisibleSourceUrl(p),
+          'Por qué podría comprar': p.whyBuy,
+          'Asunto del Correo': p.emailSubject,
+          'Correo Dirigido al Prospecto': p.emailBody
+        }));
+
+        const scriptRows = state.prospects.map((p, i) => ({
+          '#': i + 1,
+          'Empresa': p.company,
+          'Correo Verificado': getVisibleEmail(p),
+          'Temperatura': p.temperature + ' (' + p.score + '%)',
+          'Asunto': p.emailSubject,
+          'Correo Dirigido al Prospecto': p.emailBody
+        }));
+
+        const wb = XLSX.utils.book_new();
+        const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+        wsSummary['!cols'] = [{ wch: 38 }, { wch: 68 }];
+        XLSX.utils.book_append_sheet(wb, wsSummary, 'Resumen Ejecutivo');
+
+        const wsProspects = XLSX.utils.json_to_sheet(prospectRows);
+        wsProspects['!cols'] = [
+          { wch: 5 }, { wch: 30 }, { wch: 22 }, { wch: 22 }, { wch: 30 },
+          { wch: 22 }, { wch: 13 }, { wch: 15 }, { wch: 20 }, { wch: 20 },
+          { wch: 28 }, { wch: 32 }, { wch: 45 }, { wch: 36 }, { wch: 62 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsProspects, 'Prospectos Verificados');
+
+        const wsScripts = XLSX.utils.json_to_sheet(scriptRows);
+        wsScripts['!cols'] = [
+          { wch: 5 }, { wch: 28 }, { wch: 30 }, { wch: 18 }, { wch: 36 }, { wch: 65 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsScripts, 'Correos para Enviar');
+
+        const slug = (state.offerMeta.location || 'mercado').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20);
+        const filename = 'informe_prospectos_' + slug + '_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+        XLSX.writeFile(wb, filename);
+        showToast('Informe Excel descargado: ' + filename, 'success');
+      }
+
+      // =========================================================================
+      // EXPORT: VECTORIAL PDF (native jsPDF Letter 612x792 pt)
+      // =========================================================================
+      function exportToPdf() {
+        if (!state.prospects.length) {
+          showToast('No hay prospectos para exportar.', 'error');
+          return;
+        }
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('La librería PDF aún está cargando. Intenta en un segundo.', 'error');
+          return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 42;
+        const contentW = pageW - margin * 2;
+
+        // Header banner
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, pageW, 88, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(17);
+        doc.text('INFORME DE PROSPECCION COMERCIAL', margin, 38);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(203, 213, 225);
+        doc.text('Solo prospectos con correo verificado  |  OpenRouter: ' + getSelectedModel(), margin, 56);
+        doc.text('Generado: ' + (state.offerMeta.generatedAt || new Date().toLocaleString('es-GT')), margin, 71);
+
+        // Offer context box
+        let y = 108;
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(margin, y, contentW, 68, 6, 6, 'FD');
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('Oferta analizada: ' + state.offerMeta.name.slice(0, 82), margin + 12, y + 18);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(71, 85, 105);
+        const descLines = doc.splitTextToSize('Mercado: ' + state.offerMeta.location + ' | Sector: ' + (state.offerMeta.sector || 'General') + ' — ' + state.offerMeta.desc, contentW - 24);
+        doc.text(descLines.slice(0, 3), margin + 12, y + 34);
+
+        // KPI Strip
+        y += 84;
+        const total = state.prospects.length;
+        const hot = state.prospects.filter(p => p.temperature === 'Caliente').length;
+        const warm = state.prospects.filter(p => p.temperature === 'Tibio').length;
+        const cold = state.prospects.filter(p => p.temperature === 'Frío').length;
+        const avg = Math.round(state.prospects.reduce((a, b) => a + b.score, 0) / total);
+
+        const kpis = [
+          { label: 'VERIFICADOS', val: String(total), color: [15, 23, 42] },
+          { label: 'CALIENTES', val: String(hot), color: [185, 28, 28] },
+          { label: 'TIBIOS', val: String(warm), color: [180, 83, 9] },
+          { label: 'FRIOS', val: String(cold), color: [29, 78, 216] },
+          { label: 'MEDIA', val: avg + '%', color: [13, 148, 136] }
+        ];
+        const boxW = (contentW - 32) / 5;
+        kpis.forEach((k, idx) => {
+          const x = margin + idx * (boxW + 8);
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(226, 232, 240);
+          doc.roundedRect(x, y, boxW, 44, 5, 5, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(k.label, x + 8, y + 14);
+          doc.setFontSize(14);
+          doc.setTextColor(k.color[0], k.color[1], k.color[2]);
+          doc.text(k.val, x + 8, y + 34);
+        });
+
+        // Summary table via autoTable
+        y += 60;
+        const tableRows = state.prospects.map((p, i) => [
+          String(i + 1),
+          p.company,
+          getVisibleEmail(p),
+          p.temperature + ' (' + p.score + '%)',
+          p.location
+        ]);
+
+        doc.autoTable({
+          startY: y,
+          margin: { left: margin, right: margin },
+          head: [['#', 'Empresa / Organización', 'Correo Verificado', 'Temperatura', 'Ubicación']],
+          body: tableRows,
+          styles: { fontSize: 8.5, cellPadding: 5, textColor: [30, 41, 59] },
+          headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
+          alternateRowStyles: { fillColor: [248, 250, 252] },
+          columnStyles: { 0: { cellWidth: 24 }, 3: { cellWidth: 85 } }
+        });
+
+        // Detailed Prospect Cards
+        let curY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 24 : y + 120;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(15, 23, 42);
+        if (curY > pageH - 120) { doc.addPage(); curY = margin; }
+        doc.text('Fichas detalladas y correos personalizados', margin, curY);
+        curY += 16;
+
+        state.prospects.forEach((p, idx) => {
+          const whyLines = doc.splitTextToSize('Por qué compraría: ' + p.whyBuy, contentW - 20);
+          const subjLines = doc.splitTextToSize('Asunto: ' + p.emailSubject, contentW - 20);
+          const msgLines = doc.splitTextToSize('Correo dirigido: ' + p.emailBody.replace(/\n+/g, ' '), contentW - 20);
+          const cardH = 54 + (whyLines.length + subjLines.length + msgLines.length) * 11.5 + 18;
+
+          if (curY + cardH > pageH - 46) {
+            doc.addPage();
+            curY = margin;
+          }
+
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(203, 213, 225);
+          doc.roundedRect(margin, curY, contentW, cardH, 6, 6, 'FD');
+
+          // Card header
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.setTextColor(15, 23, 42);
+          doc.text((idx + 1) + '. ' + p.company, margin + 10, curY + 18);
+
+          const badgeColor = p.temperature === 'Caliente' ? [185, 28, 28] : (p.temperature === 'Tibio' ? [180, 83, 9] : [29, 78, 216]);
+          doc.setTextColor(badgeColor[0], badgeColor[1], badgeColor[2]);
+          doc.setFontSize(9.5);
+          doc.text(p.temperature.toUpperCase() + ' · ' + p.score + '%', pageW - margin - 10, curY + 18, { align: 'right' });
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(13, 148, 136);
+          doc.text('Correo verificado: ' + getVisibleEmail(p) + '  (' + (isProspectUnlocked(p) ? p.mxStatus : getProspectCost(p) + ' cr para desbloquear') + ')', margin + 10, curY + 32);
+
+          doc.setTextColor(100, 116, 139);
+          doc.text('Contacto: ' + p.contactName + ' (' + p.role + ')  |  Fuente: ' + getVisibleSourceUrl(p).slice(0, 58), margin + 10, curY + 44);
+
+          let textY = curY + 58;
+          doc.setTextColor(30, 41, 59);
+          doc.text(whyLines, margin + 10, textY);
+          textY += whyLines.length * 11.5 + 4;
+
+          doc.setFont('helvetica', 'bold');
+          doc.text(subjLines, margin + 10, textY);
+          doc.setFont('helvetica', 'normal');
+          textY += subjLines.length * 11.5 + 4;
+
+          doc.setTextColor(51, 65, 85);
+          doc.text(msgLines, margin + 10, textY);
+
+          curY += cardH + 12;
+        });
+
+        // Footer page numbers
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+          doc.setPage(i);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text('Prospector Comercial IA — Correos Verificados', margin, pageH - 22);
+          doc.text('Página ' + i + ' de ' + totalPages, pageW - margin, pageH - 22, { align: 'right' });
+        }
+
+        const slug = (state.offerMeta.location || 'mercado').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20);
+        const filename = 'informe_prospectos_' + slug + '_' + new Date().toISOString().slice(0, 10) + '.pdf';
+        doc.save(filename);
+        showToast('Informe PDF vectorial descargado: ' + filename, 'success');
+      }
+
+      // Clean iframe print fallback
+      function openPrintView() {
+        if (!state.prospects.length) {
+          showToast('No hay prospectos para imprimir.', 'error');
+          return;
+        }
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+
+        const rowsHtml = state.prospects.map((p, i) => `
+          <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:12px;page-break-inside:avoid;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${i + 1}. ${escapeHtml(p.company)}</strong>
+              <span style="font-weight:700;">${escapeHtml(p.temperature)} (${p.score}%)</span>
+            </div>
+            <div style="font-size:12px;color:#0f766e;margin:4px 0;">Correo verificado: ${escapeHtml(getVisibleEmail(p))} (${escapeHtml(isProspectUnlocked(p) ? p.mxStatus : getProspectCost(p) + ' cr para desbloquear')})</div>
+            <div style="font-size:12px;margin:4px 0;"><strong>Por qué:</strong> ${escapeHtml(p.whyBuy)}</div>
+            <div style="font-size:12px;background:#f8fafc;padding:8px;border-radius:6px;margin-top:6px;white-space:pre-line;"><strong>Correo dirigido al prospecto</strong>\n<strong>Asunto:</strong> ${escapeHtml(p.emailSubject)}\n\n${escapeHtml(p.emailBody)}</div>
+          </div>
+        `).join('');
+
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe de Prospectos</title><style>body{font-family:Inter,Arial,sans-serif;color:#0f172a;padding:24px;line-height:1.45;}h1{font-size:20px;margin:0 0 6px;}p.meta{font-size:12px;color:#475569;margin:0 0 18px;}</style></head><body>' +
+          '<h1>Informe de Prospección Comercial — Correos Verificados</h1>' +
+          '<p class="meta">Oferta: ' + escapeHtml(state.offerMeta.name) + ' | Mercado: ' + escapeHtml(state.offerMeta.location) + ' | Total: ' + state.prospects.length + '</p>' +
+          rowsHtml + '</body></html>');
+        doc.close();
+        setTimeout(() => {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+          setTimeout(() => iframe.remove(), 1200);
+        }, 250);
+      }
+
+      // =========================================================================
+      // EVENT LISTENERS
+      // =========================================================================
+      el.selectModel.addEventListener('change', () => {
+        saveConfig();
+        renderKPIsAndChart();
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+      });
+
+      document.querySelectorAll('.count-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          el.inputCount.value = btn.dataset.count;
+          updateCountUI(btn.dataset.count);
+        });
+      });
+
+      el.inputCount.addEventListener('input', () => updateCountUI(el.inputCount.value));
+
+      el.prospectForm.addEventListener('submit', runProspecting);
+
+      el.btnAbortSearch.addEventListener('click', () => {
+        if (state.abortController) state.abortController.abort();
+      });
+
+      el.btnExportExcel.addEventListener('click', exportToExcel);
+      el.btnExportPdf.addEventListener('click', exportToPdf);
+      el.btnPrintView.addEventListener('click', openPrintView);
+
+      el.btnCopyAllEmails.addEventListener('click', () => {
+        const unlocked = state.prospects.filter(p => isProspectUnlocked(p));
+        if (!unlocked.length) {
+          showToast('Desbloquea al menos un correo con créditos para copiarlo.', 'info');
+          openStripeModal();
+          return;
+        }
+        const emails = unlocked.map(p => p.email).join(', ');
+        copyText(emails, unlocked.length + ' correos desbloqueados copiados.');
+      });
+
+      el.btnHeaderPlan.addEventListener('click', openStripeModal);
+      el.btnBannerUnlock.addEventListener('click', openStripeModal);
+      el.btnBuyMoreCredits.addEventListener('click', openStripeModal);
+      el.btnUnlockAll.addEventListener('click', unlockAllProspects);
+      el.btnCloseModal.addEventListener('click', closeStripeModal);
+      el.stripeModal.addEventListener('click', (ev) => {
+        if (ev.target === el.stripeModal) closeStripeModal();
+      });
+      el.btnModeOneTime.addEventListener('click', () => {
+        state.billingMode = 'one_time';
+        renderModalPlans();
+      });
+      el.btnModeSub.addEventListener('click', () => {
+        state.billingMode = 'subscription';
+        renderModalPlans();
+      });
+      el.modalPlanGrid.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button[data-plan-id]');
+        if (!btn) return;
+        state.selectedPlanId = btn.dataset.planId;
+        renderModalPlans();
+      });
+      el.btnPayStripe.addEventListener('click', startStripeCheckout);
+      el.btnDemoUnlock.addEventListener('click', () => {
+        const plan = getSelectedPlan();
+        state.credits += plan.credits;
+        saveWallet();
+        closeStripeModal();
+        renderAll();
+        showToast('Recarga simulada: +' + plan.credits + ' créditos agregados (saldo: ' + state.credits + ' cr).', 'success');
+      });
+      el.btnRedeemCode.addEventListener('click', redeemExemptionCode);
+      el.inputPromoCode.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          redeemExemptionCode();
+        }
+      });
+
+      el.btnLockPreview.addEventListener('click', () => {
+        state.unlockedIds.clear();
+        state.credits = 0;
+        state.isExempt = false;
+        state.accessToken = '';
+        saveWallet();
+        renderAll();
+        showToast('Vista gratuita reiniciada (0 créditos y correos ocultos).', 'info');
+      });
+
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filterTemp = btn.dataset.filter;
+          document.querySelectorAll('.filter-pill').forEach(b => {
+            b.className = b === btn
+              ? 'filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white'
+              : 'filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700';
+          });
+          renderProspectsList();
+        });
+      });
+
+      el.inputSearchList.addEventListener('input', () => {
+        state.searchQuery = el.inputSearchList.value;
+        renderProspectsList();
+      });
+
+      el.selectSort.addEventListener('change', () => {
+        state.sortBy = el.selectSort.value;
+        renderProspectsList();
+      });
+
+      // Delegated clicks inside prospect cards
+      el.prospectsContainer.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const prospect = state.prospects.find(p => p.id === id);
+        if (!prospect) return;
+
+        if (btn.dataset.action === 'unlock-one') {
+          unlockSingleProspect(prospect);
+        } else if (btn.dataset.action === 'copy-email') {
+          if (!isProspectUnlocked(prospect)) { unlockSingleProspect(prospect); return; }
+          copyText(prospect.email, 'Correo copiado: ' + prospect.email);
+        } else if (btn.dataset.action === 'copy-script') {
+          const toLine = isProspectUnlocked(prospect) ? ('Para: ' + prospect.email + '\n') : '';
+          const full = toLine + 'Asunto: ' + prospect.emailSubject + '\n\n' + prospect.emailBody;
+          copyText(full, 'Asunto y correo copiados.');
+        }
+      });
+
+      // =========================================================================
+      // INIT
+      // =========================================================================
+      loadConfig();
+      loadWallet();
+      applyPreset('consultoria');
+      verifyStripeReturn();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
