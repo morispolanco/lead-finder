@@ -1514,6 +1514,20 @@
       function renderProspectsList() {
         const list = getFilteredProspects();
         if (!list.length) {
+          if (state.isSearching) {
+            el.prospectsContainer.innerHTML =
+              '<div class="card-surface p-10 text-center space-y-3">' +
+              '<div class="mx-auto w-10 h-10 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600">' +
+              '<svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">' +
+              '<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>' +
+              '<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>' +
+              '</svg>' +
+              '</div>' +
+              '<p class="text-sm font-bold text-slate-900">Buscando prospectos verificados...</p>' +
+              '<p class="text-xs text-slate-500 max-w-md mx-auto">Consultando fuentes públicas en vivo, validando registros MX y redactando el correo personalizado para cada contacto. Los resultados aparecerán aquí conforme se verifiquen.</p>' +
+              '</div>';
+            return;
+          }
           el.prospectsContainer.innerHTML =
             '<div class="card-surface p-8 text-center">' +
             '<p class="text-sm font-semibold text-slate-800">No hay prospectos que coincidan con el filtro actual.</p>' +
